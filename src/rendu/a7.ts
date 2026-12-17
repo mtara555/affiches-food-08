@@ -8,12 +8,13 @@
  * Repere de reference : 222 × 315 (3 px/mm), agrandi k fois a l'impression.
  */
 
-import type { CouleursA7, ElementA7, GabaritA7, LayoutA7, Saisie } from '../lib/types';
+import type { CouleursA7, ElementA7, GabaritA7, LayoutA7, Picto, Saisie } from '../lib/types';
 import { GABARITS_A7_FIDELITE, type ParametresVrac } from '../config/constants';
 import { chargerImage, formaterPrix, POLICE, POLICE_AR, preparerCanevas, versNombre } from './commun';
 import { ecrireIngredients, tailleAjustee, type StyleTexte } from './texte-allergenes';
 import { codePays, urlDrapeau } from './drapeaux';
 import { LAYOUT_A7_DEFAUT } from './a7-layout';
+import { dimensionsSource, sourcePicto } from './detourage';
 
 export const A7_L = 222;
 export const A7_H = 315;
@@ -25,6 +26,8 @@ export interface ContexteA7 {
   readonly fond: HTMLImageElement | null;
   readonly drapeau: HTMLImageElement | null;
   readonly couleurs: CouleursA7;
+  /** Pictos du gabarit, prets a dessiner (position et largeur en fractions de l'etiquette). */
+  readonly pictos: readonly { readonly source: CanvasImageSource; readonly x: number; readonly y: number; readonly w: number }[];
   /** Signature discrete en bas a droite (impression). */
   readonly signature?: string;
 }
@@ -50,14 +53,21 @@ export async function preparerA7(
   gabarits: ReadonlyMap<string, GabaritA7>,
   couleurs: CouleursA7,
   signature?: string,
+  bibliotheque: ReadonlyMap<string, Picto> = new Map(),
 ): Promise<ContexteA7> {
   const gabarit = gabarits.get(item.gabarit);
   const pays = codePays(item.origine);
-  const [fond, drapeau] = await Promise.all([
+  const [fond, drapeau, pictos] = await Promise.all([
     chargerImage(gabarit?.image),
     pays ? chargerImage(urlDrapeau(pays)) : Promise.resolve(null),
+    Promise.all(
+      (gabarit?.layout.pictos ?? []).map(async (p) => {
+        const source = await sourcePicto(bibliotheque.get(p.id));
+        return source ? { source, x: p.x, y: p.y, w: p.w } : null;
+      }),
+    ),
   ]);
-  return { gabarit, fond, drapeau, couleurs, signature };
+  return { gabarit, fond, drapeau, couleurs, pictos: pictos.filter((p) => p !== null), signature };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -456,6 +466,18 @@ export function dessinerA7(canvas: HTMLCanvasElement, item: DonneesA7, rc: Conte
     ctx.font = `700 ${(L.fzDrapName ?? 10) * ef}px ${POLICE}`;
     ctx.textBaseline = 'top';
     ctx.fillText(item.origine.trim(), x + w / 2, y + h + 2 * ef);
+    ctx.restore();
+  }
+
+  /* --- Pictos du gabarit (centre x/y et largeur en fractions ; proportions conservees) --- */
+  for (const p of rc.pictos) {
+    const src = dimensionsSource(p.source);
+    if (!src.l || !src.h) continue;
+    const pw = CW * p.w;
+    const ph = pw * (src.h / src.l);
+    ctx.save();
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(p.source, CW * p.x - pw / 2, CH * p.y - ph / 2, pw, ph);
     ctx.restore();
   }
 
