@@ -77,7 +77,7 @@ export async function dessinerElement(
   if (type === 'A7' || type === 'VRAC') {
     const e = element as Saisie<ElementA7>;
     const sig = options.signature && ref.parametres.signatureActive ? ref.parametres.signatureTexte : undefined;
-    const rc = await preparerA7(e, ref.mapA7, ref.parametres.couleursA7, sig);
+    const rc = await preparerA7(e, ref.mapA7, ref.parametres.couleursA7, sig, ref.mapPictos);
     dessinerA7(canvas, e, rc, k, type === 'VRAC' ? geometrieVrac(options.vrac ?? VRAC_DEFAUT) : undefined);
   } else if (type === 'AFFICHE') {
     const e = element as Saisie<ElementAfficheSaisi>;

@@ -1141,3 +1141,56 @@ label.bouton.est-desactive {
   background: rgba(200, 16, 46, 0.1);
   color: var(--danger);
 }
+
+/* --- Pictos d'un gabarit A7 (editeur) --- */
+.picto-a7 {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.picto-a7__entete {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.picto-a7__mini {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: repeating-conic-gradient(#e5e7eb 0% 25%, #fff 0% 50%) 0 0 / 10px 10px;
+}
+
+.picto-a7__mini--vide {
+  display: grid;
+  place-items: center;
+}
+
+.grille-emplacement {
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(3, 44px);
+  gap: 6px;
+  padding: 6px;
+  width: max-content;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.grille-emplacement__case {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.grille-emplacement__case.est-choisi {
+  background: var(--brand-yellow, #f5c518);
+  border-color: var(--brand-yellow-ink, #333);
+}

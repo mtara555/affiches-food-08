@@ -4,7 +4,7 @@
  */
 
 import { useMemo, useState } from 'react';
-import type { GabaritA7, LayoutA7 } from '../../lib/types';
+import type { GabaritA7, LayoutA7, PictoA7 } from '../../lib/types';
 import { LAYOUT_A7_DEFAUT } from '../../rendu/a7-layout';
 import { GABARITS_A7_FIDELITE } from '../../config/constants';
 import { useDonnees } from '../../context/DonneesContext';
@@ -90,6 +90,144 @@ const COULEURS: readonly { cle: CleCouleur; libelle: string; globale: keyof Retu
   { cle: 'colDrapText', libelle: 'Texte origine', globale: null },
 ];
 
+/** Tailles proposees (fraction de la largeur de l'etiquette). */
+const TAILLES_PICTO: readonly { libelle: string; w: number }[] = [
+  { libelle: 'Petit', w: 0.12 },
+  { libelle: 'Moyen', w: 0.2 },
+  { libelle: 'Grand', w: 0.32 },
+  { libelle: 'Tres grand', w: 0.46 },
+];
+
+/** Emplacements rapides : grille 3 × 3 (centre du picto). */
+const COLONNES_PICTO = [0.14, 0.5, 0.86] as const;
+const LIGNES_PICTO = [0.09, 0.5, 0.91] as const;
+const NOMS_EMPLACEMENT = ['Haut gauche', 'Haut', 'Haut droite', 'Gauche', 'Centre', 'Droite', 'Bas gauche', 'Bas', 'Bas droite'] as const;
+
+const PICTO_NOUVEAU: Omit<PictoA7, 'id'> = { x: 0.14, y: 0.09, w: 0.2 };
+const MAX_PICTOS = 6;
+
+interface PropsPictos {
+  readonly pictos: readonly PictoA7[];
+  readonly surChange: (p: PictoA7[] | undefined) => void;
+}
+
+/** Ajout, taille et emplacement des pictos de la bibliotheque sur l'etiquette. */
+function GroupePictos({ pictos, surChange }: PropsPictos) {
+  const { pictos: bibliotheque } = useDonnees();
+  const maj = (i: number, patch: Partial<PictoA7>) => surChange(pictos.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+  const retirer = (i: number) => {
+    const reste = pictos.filter((_, j) => j !== i);
+    surChange(reste.length ? reste : undefined);
+  };
+
+  return (
+    <fieldset className="editeur__groupe">
+      <legend>Pictos sur l&apos;etiquette</legend>
+      {bibliotheque.length === 0 ? (
+        <p className="champ__aide">Aucun picto dans la bibliotheque : ajoutez-en d&apos;abord dans l&apos;onglet « Pictos ».</p>
+      ) : null}
+      {pictos.map((p, i) => {
+        const picto = bibliotheque.find((b) => b.id === p.id);
+        const pourcent = Math.round(p.w * 100);
+        return (
+          <div key={i} className="picto-a7">
+            <div className="picto-a7__entete">
+              {picto ? <img src={picto.image} alt="" className="picto-a7__mini" /> : <span className="picto-a7__mini picto-a7__mini--vide">?</span>}
+              <select value={p.id} onChange={(e) => maj(i, { id: e.target.value })} aria-label={`Picto ${i + 1}`}>
+                {!picto ? <option value={p.id}>{p.id} (introuvable)</option> : null}
+                {bibliotheque.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.nom}
+                  </option>
+                ))}
+              </select>
+              <button type="button" className="bouton bouton--danger bouton--petit" onClick={() => retirer(i)}>
+                Retirer
+              </button>
+            </div>
+
+            <p className="sous-titre">Dimension</p>
+            <div className="galerie__actions">
+              {TAILLES_PICTO.map((t) => (
+                <button
+                  key={t.libelle}
+                  type="button"
+                  className={`bouton bouton--petit ${pourcent === Math.round(t.w * 100) ? 'bouton--principal' : 'bouton--discret'}`}
+                  onClick={() => maj(i, { w: t.w })}
+                >
+                  {t.libelle}
+                </button>
+              ))}
+            </div>
+            <Curseur
+              libelle="Largeur (% de l'etiquette)"
+              valeur={p.w}
+              defaut={PICTO_NOUVEAU.w}
+              min={0.04}
+              max={0.9}
+              pas={0.005}
+              surChange={(v) => maj(i, { w: v ?? PICTO_NOUVEAU.w })}
+            />
+
+            <p className="sous-titre">Emplacement</p>
+            <div className="grille-emplacement" role="group" aria-label="Emplacement rapide">
+              {LIGNES_PICTO.flatMap((y, r) =>
+                COLONNES_PICTO.map((x, c) => {
+                  const actif = Math.abs(p.x - x) < 0.005 && Math.abs(p.y - y) < 0.005;
+                  return (
+                    <button
+                      key={`${r}-${c}`}
+                      type="button"
+                      className={`grille-emplacement__case${actif ? ' est-choisi' : ''}`}
+                      aria-label={NOMS_EMPLACEMENT[r * 3 + c]}
+                      aria-pressed={actif}
+                      onClick={() => maj(i, { x, y })}
+                    />
+                  );
+                }),
+              )}
+            </div>
+            <Curseur
+              libelle="Position horizontale"
+              valeur={p.x}
+              defaut={PICTO_NOUVEAU.x}
+              min={0}
+              max={1}
+              pas={0.005}
+              surChange={(v) => maj(i, { x: v ?? PICTO_NOUVEAU.x })}
+            />
+            <Curseur
+              libelle="Position verticale"
+              valeur={p.y}
+              defaut={PICTO_NOUVEAU.y}
+              min={0}
+              max={1}
+              pas={0.005}
+              surChange={(v) => maj(i, { y: v ?? PICTO_NOUVEAU.y })}
+            />
+          </div>
+        );
+      })}
+      <div className="galerie__actions">
+        <button
+          type="button"
+          className="bouton bouton--discret bouton--petit"
+          disabled={bibliotheque.length === 0 || pictos.length >= MAX_PICTOS}
+          onClick={() => {
+            const premier = bibliotheque[0];
+            if (premier) surChange([...pictos, { ...PICTO_NOUVEAU, id: premier.id }]);
+          }}
+        >
+          + Ajouter un picto
+        </button>
+      </div>
+      <p className="champ__aide">
+        Le picto garde ses proportions (le fond blanc est retire si c&apos;est regle dans l&apos;onglet « Pictos »). Position = centre du picto sur l&apos;etiquette.
+      </p>
+    </fieldset>
+  );
+}
+
 interface Props {
   readonly gabarit: GabaritA7;
   readonly surEnregistrer: (g: GabaritA7) => Promise<void>;
@@ -122,7 +260,7 @@ export function EditeurA7({ gabarit, surEnregistrer, surFermer }: Props) {
 
   const surcharge = useMemo(() => ({ a7: g }), [g]);
 
-  const majLayout = (cle: keyof LayoutA7, v: number | string | boolean | undefined) =>
+  const majLayout = (cle: keyof LayoutA7, v: number | string | boolean | PictoA7[] | undefined) =>
     setG((x) => {
       const layout = { ...x.layout } as Record<string, unknown>;
       if (v === undefined) delete layout[cle];
@@ -175,6 +313,7 @@ export function EditeurA7({ gabarit, surEnregistrer, surFermer }: Props) {
               ))}
             </fieldset>
           ))}
+          <GroupePictos pictos={g.layout.pictos ?? []} surChange={(p) => majLayout('pictos', p)} />
           <fieldset className="editeur__groupe">
             <legend>Couleurs (vide = couleurs globales des Parametres)</legend>
             {COULEURS.map((c) => (
@@ -207,7 +346,7 @@ export function EditeurA7({ gabarit, surEnregistrer, surFermer }: Props) {
             >
               {envoi ? 'Enregistrement…' : 'Enregistrer'}
             </button>
-            <button type="button" className="bouton bouton--discret" onClick={() => setG({ ...g, layout: {} })}>
+            <button type="button" className="bouton bouton--discret" onClick={() => setG({ ...g, layout: g.layout.pictos ? { pictos: g.layout.pictos } : {} })}>
               Valeurs PowerPoint
             </button>
             <button type="button" className="bouton bouton--discret" onClick={surFermer}>

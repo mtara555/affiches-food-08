@@ -47,7 +47,21 @@ export const ARTICLE_VIDE: ArticleSaisi = {
  * police en pixels du canevas de reference 222 × 315 (3 px/mm).
  * Valeurs par defaut extraites du modele PowerPoint (voir rendu/a7-layout.ts).
  */
+/** Picto place sur une etiquette A7 (position du centre et largeur en fractions de l'etiquette). */
+export interface PictoA7 {
+  /** Identifiant d'un picto de la bibliotheque. */
+  id: string;
+  /** Centre horizontal (0 = bord gauche, 1 = bord droit). */
+  x: number;
+  /** Centre vertical (0 = haut, 1 = bas). */
+  y: number;
+  /** Largeur (fraction de la largeur de l'etiquette) ; la hauteur suit les proportions du picto. */
+  w: number;
+}
+
 export interface LayoutA7 {
+  /** Pictos ajoutes sur l'etiquette (optionnel, retro-compatible). */
+  pictos?: PictoA7[];
   /**
    * Ingredients en francais (defaut : oui). Faux = arabe seul : un seul cadre, avec le titre
    * « المكونات : (المواد المسببة للحساسية تحمل اللون الأحمر) » en tete.
