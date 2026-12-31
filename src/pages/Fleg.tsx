@@ -8,6 +8,8 @@ import filiere from '../assets/img/fleg-filiere.png';
 import carte from '../assets/img/carte-fidelite.jpg';
 import { rechercherArticles, trouverArticle } from '../lib/articles';
 import type { Article } from '../lib/types';
+import { chargerPhoto, compresserPhoto, enregistrerPhoto } from '../lib/photos';
+import { messageErreur } from '../lib/firebase';
 import './Fleg.css';
 
 interface Art {
@@ -139,6 +141,9 @@ export function Fleg() {
       code: a.code, nom: a.designationFr, nomAr: a.designationAr, origine: a.origine,
     }));
     setRecherche(''); setMessage('');
+    chargerPhoto(a.code)
+      .then((p) => { if (p) setArt((x) => (x.code === a.code ? { ...x, photo: p } : x)); })
+      .catch((e) => setMessage(messageErreur(e)));
   };
   const validerCode = async () => {
     const code = art.code?.trim();
@@ -181,15 +186,37 @@ export function Fleg() {
     setListe((l) => (index === null ? [...l, art] : l.map((x, i) => (i === index ? art : x))));
     setArt(VIDE); setIndex(null); setMessage(''); setRecherche('');
   };
-  const photo = (fichier?: File) => {
+  /** Photo de la fiche affichée : liée à son article si le code existe au catalogue. */
+  const photo = async (fichier?: File) => {
     if (!fichier) return;
-    const r = new FileReader();
-    r.onload = () => maj({ photo: String(r.result) });
-    r.readAsDataURL(fichier);
+    try {
+      const image = await compresserPhoto(fichier);
+      maj({ photo: image });
+      const code = art.code?.trim();
+      if (code && (await trouverArticle(code))) {
+        await enregistrerPhoto(code, image);
+        setMessage(`Photo liée à l'article ${code}.`);
+      } else setMessage('Photo utilisée pour cette affiche seulement (code absent du catalogue).');
+    } catch (e) { setMessage(messageErreur(e)); }
+  };
+  /** Envoi en lot : le nom de chaque fichier est le code de l'article (ex. 2000123.jpg). */
+  const envoyerPhotos = async (fichiers: File[]) => {
+    let liees = 0;
+    const rejets: string[] = [];
+    for (const [i, f] of fichiers.entries()) {
+      setMessage(`Envoi des photos : ${i + 1} / ${fichiers.length}…`);
+      const code = f.name.replace(/\.[^.]+$/, '').trim();
+      try {
+        if (!(await trouverArticle(code))) { rejets.push(f.name); continue; }
+        await enregistrerPhoto(code, await compresserPhoto(f));
+        liees++;
+      } catch { rejets.push(f.name); }
+    }
+    setMessage(`${liees} photo(s) liée(s).${rejets.length ? ` Non liées : ${rejets.join(', ')}` : ''}`);
   };
   const modele = () => {
     const wb = XLSX.utils.book_new();
-    const entetes = [...CHAMPS.map((c) => c[1]), 'Filière', 'Taux %'];
+    const entetes = [...CHAMPS.map((c) => c[1]), 'Filière', 'Taux %', 'Code'];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([entetes]), 'FLEG');
     XLSX.writeFile(wb, 'modele_fleg.xlsx');
   };
@@ -202,6 +229,7 @@ export function Fleg() {
       CHAMPS.forEach(([cle, titre]) => { const val = String(r[titre] ?? '').trim(); if (val) a[cle] = val; });
       a.fil = /^(fil|oui|1)/i.test(String(r['Filière'] ?? '').trim());
       if (r['Taux %'] !== '' && r['Taux %'] !== undefined) a.taux = String(r['Taux %']);
+      a.code = String(r['Code'] ?? '').trim();
       return a;
     }).filter((a) => a.nom && versNombre(a.prix) > 0);
     setListe((l) => [...l, ...nouveaux]);
@@ -211,8 +239,10 @@ export function Fleg() {
     const doc = new jsPDF({ unit: 'mm', format: 'a4' });
     const pas = format === 'A4' ? 1 : 2;
     const cv = document.createElement('canvas');
-    for (let i = 0; i < liste.length; i += pas) {
-      await dessiner(cv, liste.slice(i, i + pas), format, 3);
+    const complets = await Promise.all(liste.map(async (a) =>
+      a.photo || !a.code ? a : { ...a, photo: await chargerPhoto(a.code).catch(() => '') }));
+    for (let i = 0; i < complets.length; i += pas) {
+      await dessiner(cv, complets.slice(i, i + pas), format, 3);
       if (i) doc.addPage();
       doc.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
     }
@@ -254,7 +284,10 @@ export function Fleg() {
             <input type="checkbox" checked={art.fil} onChange={(e) => maj({ fil: e.target.checked })} /> Produit filière
           </label>
           {art.fil && <label>Gain carte (%)<input value={art.taux} onChange={(e) => maj({ taux: e.target.value })} /></label>}
-          <label>Photo du produit<input type="file" accept="image/*" onChange={(e) => photo(e.target.files?.[0])} /></label>
+          <label>Photo du produit<input type="file" accept="image/*" onChange={(e) => { void photo(e.target.files?.[0]); e.target.value = ''; }} /></label>
+          <label>Envoyer des photos en lot (nom du fichier = code article)
+            <input type="file" accept="image/*" multiple onChange={(e) => { void envoyerPhotos([...(e.target.files ?? [])]); e.target.value = ''; }} />
+          </label>
           <button type="button" onClick={enregistrer}>{index === null ? 'Ajouter à la liste' : 'Enregistrer'}</button>
           <label>Importer un fichier Excel
             <input type="file" accept=".xlsx,.xls,.csv" onChange={(e) => { void importer(e.target.files?.[0]); e.target.value = ''; }} />
