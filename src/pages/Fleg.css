@@ -7,3 +7,6 @@
 .fleg__apercu { width: 100%; border: 1px solid #ccc; }
 .fleg__liste > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 @media (max-width: 900px) { .fleg { grid-template-columns: 1fr; } }
+.fleg__propositions { list-style: none; margin: 4px 0 0; padding: 0; max-height: 240px; overflow-y: auto; border: 1px solid #ccc; }
+.fleg .fleg__propositions button { width: 100%; text-align: left; border: 0; background: transparent; color: inherit; }
+.fleg .fleg__propositions button:hover, .fleg .fleg__propositions button:focus-visible { background: rgba(0, 68, 148, 0.12); }

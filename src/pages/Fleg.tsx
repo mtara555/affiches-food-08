@@ -6,9 +6,12 @@ import { POLICE, chargerImage, chargerPolices, decouperMontant, versNombre } fro
 import vergers from '../assets/img/fleg-vergers.jpg';
 import filiere from '../assets/img/fleg-filiere.png';
 import carte from '../assets/img/carte-fidelite.jpg';
+import { rechercherArticles, trouverArticle } from '../lib/articles';
+import type { Article } from '../lib/types';
 import './Fleg.css';
 
 interface Art {
+  code?: string;
   nom: string; nomAr: string; origine: string; origineAr: string;
   prix: string; unite: string; fil: boolean; taux: string; photo: string;
 }
@@ -114,6 +117,45 @@ export function Fleg() {
   const [format, setFormat] = useState<Format>('A4');
   const [message, setMessage] = useState('');
   const apercu = useRef<HTMLCanvasElement>(null);
+  const [recherche, setRecherche] = useState('');
+  const [propositions, setPropositions] = useState<Article[]>([]);
+
+  useEffect(() => {
+    let actif = true;
+    setPropositions([]);
+    if (recherche.trim().length < 2) return;
+    const minuterie = window.setTimeout(() => {
+      rechercherArticles(recherche)
+        .then((r) => { if (actif) { setPropositions(r.slice(0, 8)); setMessage(r.length ? '' : 'Aucun article trouvé dans le catalogue.'); } })
+        .catch(() => { if (actif) setMessage('Catalogue indisponible : saisissez l’article à la main.'); });
+    }, 250);
+    return () => { actif = false; window.clearTimeout(minuterie); };
+  }, [recherche]);
+
+  /** Remplit la fiche depuis le catalogue ; prix, photo et arabe de l'origine repartent à vide pour un autre article. */
+  const choisir = (a: Article) => {
+    setArt((avant) => ({
+      ...(avant.code === a.code ? avant : { ...VIDE, unite: avant.unite }),
+      code: a.code, nom: a.designationFr, nomAr: a.designationAr, origine: a.origine,
+    }));
+    setRecherche(''); setMessage('');
+  };
+  const validerCode = async () => {
+    const code = art.code?.trim();
+    if (!code) return;
+    try {
+      const a = await trouverArticle(code);
+      if (a && a.designationFr !== art.nom) choisir(a);
+      else if (!a) setMessage('Code absent du catalogue.');
+    } catch { setMessage('Catalogue indisponible : saisissez l’article à la main.'); }
+  };
+  const liste_propositions = propositions.length > 0 && (
+    <ul className="fleg__propositions">
+      {propositions.map((a) => (
+        <li key={a.code}><button type="button" onClick={() => choisir(a)}>{a.code} : {a.designationFr}</button></li>
+      ))}
+    </ul>
+  );
 
   useEffect(() => {
     try { localStorage.setItem(CLE, JSON.stringify(liste)); }
@@ -137,7 +179,7 @@ export function Fleg() {
   const enregistrer = () => {
     if (!art.nom.trim() || !(versNombre(art.prix) > 0)) { setMessage('Saisissez la désignation et un prix valide.'); return; }
     setListe((l) => (index === null ? [...l, art] : l.map((x, i) => (i === index ? art : x))));
-    setArt(VIDE); setIndex(null); setMessage('');
+    setArt(VIDE); setIndex(null); setMessage(''); setRecherche('');
   };
   const photo = (fichier?: File) => {
     if (!fichier) return;
@@ -187,10 +229,26 @@ export function Fleg() {
               <option value="V5">V5 (2 par page)</option>
             </select>
           </label>
+          <label>Code article
+            <input
+              value={art.code ?? ''}
+              onChange={(e) => { maj({ code: e.target.value }); setRecherche(e.target.value); }}
+              onBlur={() => void validerCode()}
+              onKeyDown={(e) => { if (e.key === 'Enter') void validerCode(); }}
+            />
+          </label>
           {CHAMPS.map(([cle, titre]) => (
-            <label key={cle}>{titre}
-              <input value={art[cle]} dir={cle.endsWith('Ar') ? 'rtl' : 'ltr'} onChange={(e) => maj({ [cle]: e.target.value })} />
-            </label>
+            <div key={cle}>
+              <label>{cle === 'nom' ? 'Désignation (tapez pour chercher dans le catalogue)' : titre}
+                <input
+                  value={art[cle]}
+                  dir={cle.endsWith('Ar') ? 'rtl' : 'ltr'}
+                  autoComplete="off"
+                  onChange={(e) => { maj({ [cle]: e.target.value }); if (cle === 'nom') setRecherche(e.target.value); }}
+                />
+              </label>
+              {cle === 'nom' && liste_propositions}
+            </div>
           ))}
           <label className="fleg__case">
             <input type="checkbox" checked={art.fil} onChange={(e) => maj({ fil: e.target.checked })} /> Produit filière
