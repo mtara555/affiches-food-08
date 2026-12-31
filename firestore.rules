@@ -47,6 +47,11 @@ service cloud.firestore {
       allow write: if actif();
     }
 
+    // --- Photos des articles FLEG (une par code article) --------------------
+    match /photos/{code} {
+      allow read, write: if actif();
+    }
+
     // --- Campagnes et elements ---------------------------------------------
     match /campagnes/{campagneId} {
       allow read: if actif();
