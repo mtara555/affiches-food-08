@@ -1,0 +1,9 @@
+.fleg { display: grid; grid-template-columns: 280px minmax(0, 420px) minmax(220px, 1fr); gap: 20px; align-items: start; }
+.fleg__saisie, .fleg__liste { display: grid; gap: 10px; }
+.fleg label { display: grid; gap: 4px; }
+.fleg .fleg__case { display: flex; gap: 8px; }
+.fleg input:not([type='checkbox']), .fleg select { width: 100%; padding: 8px; }
+.fleg button { padding: 8px 12px; cursor: pointer; }
+.fleg__apercu { width: 100%; border: 1px solid #ccc; }
+.fleg__liste > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+@media (max-width: 900px) { .fleg { grid-template-columns: 1fr; } }

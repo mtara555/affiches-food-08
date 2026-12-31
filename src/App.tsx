@@ -10,6 +10,7 @@ import { TableauDeBord } from './pages/TableauDeBord';
 import { Campagnes } from './pages/Campagnes';
 import { Saisie } from './pages/Saisie';
 import { Impression } from './pages/Impression';
+import { Fleg } from './pages/Fleg';
 import { Catalogue } from './pages/Catalogue';
 import { Gabarits } from './pages/Gabarits';
 import { Parametres } from './pages/Parametres';
@@ -34,6 +35,7 @@ export function App() {
           <Route path="/campagnes" element={<Protege><Campagnes /></Protege>} />
           <Route path="/saisie/:campagneId" element={<Protege><Saisie /></Protege>} />
           <Route path="/impression/:campagneId" element={<Protege><Impression /></Protege>} />
+          <Route path="/fleg" element={<Protege><Fleg /></Protege>} />
           <Route path="/catalogue" element={<Protege><Catalogue /></Protege>} />
           <Route path="/gabarits" element={<Protege admin><Gabarits /></Protege>} />
           <Route path="/parametres" element={<Protege admin><Parametres /></Protege>} />
