@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { jsPDF } from 'jspdf';
 import * as XLSX from 'xlsx';
+import { Navigate, useParams } from 'react-router-dom';
+import { ajouterElements, listerElements, modifierCampagne, modifierElement, obtenirCampagne, supprimerElement } from '../lib/campagnes';
+import type { Element as ElementCampagne, SaisieElement } from '../lib/types';
 import { AppShell } from '../components/AppShell';
 import { POLICE, chargerImage, chargerPolices, decouperMontant, versNombre } from '../rendu/commun';
 import vergers from '../assets/img/fleg-vergers.jpg';
@@ -13,6 +16,8 @@ import { messageErreur } from '../lib/firebase';
 import './Fleg.css';
 
 interface Art {
+  id?: string;
+  ordre?: number;
   code?: string;
   ajust?: Record<string, Ajust>;
   nom: string; nomAr: string; origine: string; origineAr: string;
@@ -32,7 +37,6 @@ const CHAMPS = [
   ['nom', 'Désignation'], ['nomAr', 'Désignation arabe'], ['origine', 'Origine'],
   ['origineAr', 'Origine arabe'], ['prix', 'Prix (dh)'], ['unite', 'Unité'],
 ] as const;
-const CLE = 'fleg-articles';
 const BLEU = '#004494', VERT = '#1d6b2c', ROSE = '#ff427f';
 
 type Ctx = CanvasRenderingContext2D;
@@ -129,12 +133,15 @@ async function affiche(cv: HTMLCanvasElement, a: Art, t: Taille, pxParMm: number
   c.drawImage(modele, (W - l) / 2, (H - h) / 2, l, h);
 }
 
-function lireStock(): Art[] {
-  try { return JSON.parse(localStorage.getItem(CLE) ?? '[]') as Art[]; } catch { return []; }
-}
+/** Copie d'un article pour Firestore : sans identifiant ni champ indéfini. */
+const donnees = (a: Art, code = a.code ?? '') => {
+  const { id: _id, ordre: _ordre, ...reste } = a;
+  void _id; void _ordre;
+  return JSON.parse(JSON.stringify({ ...reste, code })) as unknown as SaisieElement;
+};
 
 export function Fleg() {
-  const [liste, setListe] = useState<Art[]>(lireStock);
+  const [liste, setListe] = useState<Art[]>([]);
   const [art, setArt] = useState<Art>(VIDE);
   const [index, setIndex] = useState<number | null>(null);
   const [format, setFormat] = useState<Format>('A4');
@@ -192,10 +199,17 @@ export function Fleg() {
     </ul>
   );
 
+  const { campagneId = '' } = useParams<{ campagneId: string }>();
+  const [nomCampagne, setNomCampagne] = useState('');
+  const erreur = (e: unknown) => setMessage(messageErreur(e));
+  const recharger = async () => setListe((await listerElements<ElementCampagne>(campagneId)) as unknown as Art[]);
+
   useEffect(() => {
-    try { localStorage.setItem(CLE, JSON.stringify(liste)); }
-    catch { setMessage('Mémoire pleine : la liste ne sera pas conservée après fermeture.'); }
-  }, [liste]);
+    if (!campagneId) return;
+    obtenirCampagne(campagneId).then((c) => setNomCampagne(c?.nom ?? 'Campagne introuvable')).catch(erreur);
+    recharger().catch(erreur);
+  }, [campagneId]);
+  const suivant = () => liste.reduce((m, a) => Math.max(m, (a.ordre ?? 0) + 1), 0);
 
   useEffect(() => {
     // Dessin hors écran puis copie : évite qu'un ancien rendu écrase le plus récent.
@@ -211,9 +225,14 @@ export function Fleg() {
   }, [art, largeur, hauteur, etirer]);
 
   const maj = (p: Partial<Art>) => setArt((a) => ({ ...a, ...p }));
-  const enregistrer = () => {
+  const enregistrer = async () => {
     if (!art.nom.trim() || !(versNombre(art.prix) > 0)) { setMessage('Saisissez la désignation et un prix valide.'); return; }
-    setListe((l) => (index === null ? [...l, art] : l.map((x, i) => (i === index ? art : x))));
+    try {
+      const ancien = index === null ? undefined : liste[index]?.id;
+      if (ancien) await modifierElement(campagneId, ancien, donnees(art) as Parameters<typeof modifierElement>[2]);
+      else await ajouterElements(campagneId, [donnees(art)], suivant());
+      await recharger();
+    } catch (e) { erreur(e); return; }
     setArt(VIDE); setIndex(null); setMessage(''); setRecherche('');
   };
   /** Photo de la fiche affichée : liée à son article si le code existe au catalogue. */
@@ -262,7 +281,8 @@ export function Fleg() {
       a.code = String(r['Code'] ?? '').trim();
       return a;
     }).filter((a) => a.nom && versNombre(a.prix) > 0);
-    setListe((l) => [...l, ...nouveaux]);
+    await ajouterElements(campagneId, nouveaux.map((a) => donnees(a)), suivant());
+      await recharger();
     setMessage(`${nouveaux.length} article(s) importé(s) sur ${lignes.length} ligne(s).`);
   };
   const pdf = async () => {
@@ -287,10 +307,13 @@ export function Fleg() {
       doc.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', x, y, largeur, hauteur);
     }
     doc.save(`affiches_fleg_${format}.pdf`);
+    await modifierCampagne(campagneId, { statut: 'imprimee' }).catch(erreur);
   };
 
+  if (!campagneId) return <Navigate to="/campagnes" replace />;
+
   return (
-    <AppShell titre="Affiches fruits et légumes" sousTitre="A4 et V5, filière et non filière" large>
+    <AppShell titre={nomCampagne || 'Affiches fruits et légumes'} sousTitre="A4 et V5, filière et non filière" large>
       <div className="fleg">
         <div className="fleg__saisie">
           <label>Format
@@ -351,7 +374,7 @@ export function Fleg() {
             ))}
             <button type="button" onClick={() => regler(NEUTRE)}>Réinitialiser cette image</button>
           </fieldset>
-          <button type="button" onClick={enregistrer}>{index === null ? 'Ajouter à la liste' : 'Enregistrer'}</button>
+          <button type="button" onClick={() => void enregistrer()}>{index === null ? 'Ajouter à la liste' : 'Enregistrer'}</button>
           <label>Importer un fichier Excel
             <input type="file" accept=".xlsx,.xls,.csv" onChange={(e) => { void importer(e.target.files?.[0]); e.target.value = ''; }} />
           </label>
@@ -365,7 +388,7 @@ export function Fleg() {
             <div key={i}>
               <span>{a.nom} : {a.prix} dh{a.fil ? ' (filière)' : ''}</span>
               <button type="button" onClick={() => { setArt(a); setIndex(i); }}>Modifier</button>
-              <button type="button" onClick={() => { setListe(liste.filter((_, j) => j !== i)); setIndex(null); setArt(VIDE); }}>Supprimer</button>
+              <button type="button" onClick={() => { if (a.id) supprimerElement(campagneId, a.id).then(recharger).catch(erreur); setIndex(null); setArt(VIDE); }}>Supprimer</button>
             </div>
           ))}
         </div>

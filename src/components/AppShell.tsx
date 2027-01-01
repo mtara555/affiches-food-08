@@ -55,15 +55,6 @@ const NAVIGATION: readonly EntreeNavigation[] = [
     ),
   },
   {
-    to: '/fleg',
-    libelle: 'Affiches FLEG',
-    icone: (
-      <Icone>
-        <path d="M12 7c6-3 9 2 7 8s-5 6-7 4c-2 2-5 2-7-4s1-11 7-8ZM12 7c0-3 2-5 4-5" />
-      </Icone>
-    ),
-  },
-  {
     to: '/catalogue',
     libelle: 'Catalogue articles',
     icone: (

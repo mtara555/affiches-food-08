@@ -36,6 +36,8 @@ export const DIMENSIONS: Readonly<Record<TypeCampagne, { l: number; h: number }>
   BALISAGE: { l: BA_L, h: BA_H },
   // Valeur indicative : les dimensions reelles d'une campagne vrac viennent de dimensionsRendu().
   VRAC: { l: A7_L, h: A7_H },
+  // FLEG a son propre ecran (pages/Fleg.tsx).
+  FLEG: { l: A7_L, h: A7_H },
 };
 
 /** Dimensions de reference du canevas (3 px/mm pour le vrac). */

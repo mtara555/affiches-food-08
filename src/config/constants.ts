@@ -23,7 +23,7 @@ export const DOMAINE_IDENTIFIANT = 'marjane08.local';
 /* Types de campagne                                                           */
 /* -------------------------------------------------------------------------- */
 
-export type TypeCampagne = 'A7' | 'AFFICHE' | 'BALISAGE' | 'VRAC';
+export type TypeCampagne = 'A7' | 'AFFICHE' | 'BALISAGE' | 'VRAC' | 'FLEG';
 
 export interface DefinitionType {
   readonly code: TypeCampagne;
@@ -62,9 +62,16 @@ export const TYPES_CAMPAGNE: Readonly<Record<TypeCampagne, DefinitionType>> = {
     description: 'Meme structure que l\'A7 (designation FR/AR, prix, unite, origine), largeur et hauteur au choix, avec ou sans ingredients.',
     couleur: '#0f766e',
   },
+  FLEG: {
+    code: 'FLEG',
+    libelle: 'Affiches fruits et légumes',
+    court: 'FLEG',
+    description: 'Affiches A4, V5, A5, A7 ou personnalisées, filière et non filière.',
+    couleur: '#3f7d20',
+  },
 } as const;
 
-export const TYPES_ORDONNES: readonly TypeCampagne[] = ['A7', 'VRAC', 'AFFICHE', 'BALISAGE'];
+export const TYPES_ORDONNES: readonly TypeCampagne[] = ['A7', 'VRAC', 'AFFICHE', 'BALISAGE', 'FLEG'];
 
 /* -------------------------------------------------------------------------- */
 /* Formats d'affiche (homothetiques : A3 et A5 = A4 agrandie / reduite)         */
