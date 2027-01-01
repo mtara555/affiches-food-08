@@ -17,6 +17,8 @@ export interface Article {
   readonly ingredientsAr: string;
   /** Pays d'origine en toutes lettres (drapeau sur l'etiquette A7). */
   readonly origine: string;
+  /** Origine en arabe (colonne I). Absente = conserver la valeur enregistree. */
+  readonly origineAr?: string;
   /** Colonne J de l'ancien classeur (information libre). */
   readonly colJ: string;
   /** Gabarit A7 impose (ancienne colonne H) — prioritaire sur le mapping des prefixes. */

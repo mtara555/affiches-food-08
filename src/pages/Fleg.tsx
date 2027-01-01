@@ -138,7 +138,7 @@ export function Fleg() {
   const choisir = (a: Article) => {
     setArt((avant) => ({
       ...(avant.code === a.code ? avant : { ...VIDE, unite: avant.unite }),
-      code: a.code, nom: a.designationFr, nomAr: a.designationAr, origine: a.origine,
+      code: a.code, nom: a.designationFr, nomAr: a.designationAr, origine: a.origine, ...(a.origineAr ? { origineAr: a.origineAr } : {}),
     }));
     setRecherche(''); setMessage('');
     chargerPhoto(a.code)
