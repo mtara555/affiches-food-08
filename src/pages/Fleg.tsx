@@ -20,6 +20,8 @@ interface Art {
   id?: string;
   ordre?: number;
   code?: string;
+  /** Choix d'affichage au moment de générer (non enregistré). */
+  sansPrix?: boolean;
   ajust?: Record<string, Ajust>;
   nom: string; nomAr: string; origine: string; origineAr: string;
   prix: string; unite: string; fil: boolean; taux: string; photo: string;
@@ -113,8 +115,14 @@ async function dessiner(cv: HTMLCanvasElement, a: Art, paysage: boolean, k: numb
     if (a.fil) image(c, f ?? null, 297, 60, 200, 200, r('filiere'));
     texte(c, a.nom.toUpperCase(), 397, 450, 72, '#6cab2f', 700);
     texte(c, a.nomAr, 397, 520, 54, VERT, 700);
-    origine(c, a, 257, 555);
-    prix(c, a, cf ?? null, 50, 720, 690, 300, r('carte'));
+    if (a.sansPrix) {
+      // 34 pt sur une page A4 (modèle à 96 points par pouce) = 45 px.
+      texte(c, a.unite, 397, 590, 45, BLEU, 690);
+      origine(c, a, 257, 615);
+    } else {
+      origine(c, a, 257, 555);
+      prix(c, a, cf ?? null, 50, 720, 690, 300, r('carte'));
+    }
   } else {
     c.strokeStyle = '#5b7f3a'; c.lineWidth = 16; c.strokeRect(18, 18, 758, 525);
     image(c, v ?? null, 40, 40, 170, 100, r('vergers'));
@@ -160,6 +168,8 @@ export function Fleg() {
   const borne = (v: string) => Math.min(600, Math.max(30, versNombre(v) || 100));
   const [largeur, hauteur] = format === 'PERSO' ? [borne(perso.l), borne(perso.h)] : DIMENSIONS[format];
   const paysage = largeur > hauteur;
+  const [choixSansPrix, setSansPrix] = useState(false);
+  const sansPrix = choixSansPrix && !paysage;
   const reglage = art.ajust?.[cleAjust(paysage, element)] ?? NEUTRE;
   const regler = (r: Ajust) => setArt((a) => ({ ...a, ajust: { ...a.ajust, [cleAjust(paysage, element)]: r } }));
   const [message, setMessage] = useState('');
@@ -223,18 +233,18 @@ export function Fleg() {
     // Dessin hors écran puis copie : évite qu'un ancien rendu écrase le plus récent.
     let actif = true;
     const tampon = document.createElement('canvas');
-    void affiche(tampon, art, { l: largeur, h: hauteur, etirer }, 1123 / Math.max(largeur, hauteur)).then(() => {
+    void affiche(tampon, { ...art, sansPrix }, { l: largeur, h: hauteur, etirer }, 1123 / Math.max(largeur, hauteur)).then(() => {
       const cv = apercu.current;
       if (!actif || !cv) return;
       cv.width = tampon.width; cv.height = tampon.height;
       cv.getContext('2d')!.drawImage(tampon, 0, 0);
     });
     return () => { actif = false; };
-  }, [art, largeur, hauteur, etirer]);
+  }, [art, largeur, hauteur, etirer, sansPrix]);
 
   const maj = (p: Partial<Art>) => setArt((a) => ({ ...a, ...p }));
   const enregistrer = async () => {
-    if (!art.nom.trim() || !(versNombre(art.prix) > 0)) { setMessage('Saisissez la désignation et un prix valide.'); return; }
+    if (!art.nom.trim() || (!sansPrix && !(versNombre(art.prix) > 0))) { setMessage('Saisissez la désignation et un prix valide.'); return; }
     try {
       const ancien = index === null ? undefined : liste[index]?.id;
       if (ancien) await modifierElement(campagneId, ancien, donnees(art) as Parameters<typeof modifierElement>[2]);
@@ -288,7 +298,7 @@ export function Fleg() {
       if (r['Taux %'] !== '' && r['Taux %'] !== undefined) a.taux = String(r['Taux %']);
       a.code = String(r['Code'] ?? '').trim();
       return a;
-    }).filter((a) => a.nom && versNombre(a.prix) > 0);
+    }).filter((a) => a.nom && (sansPrix || versNombre(a.prix) > 0));
     await ajouterElements(campagneId, nouveaux.map((a) => donnees(a)), suivant());
       await recharger();
     setMessage(`${nouveaux.length} article(s) importé(s) sur ${lignes.length} ligne(s).`);
@@ -301,6 +311,8 @@ export function Fleg() {
     const page: [number, number] = planche ? [feuille.L, feuille.H] : [largeur, hauteur];
     const sens = page[0] > page[1] ? 'l' : 'p';
     const parPage = planche ? feuille.col * feuille.lig : 1;
+    const manque = !sansPrix && liste.find((a) => !(versNombre(a.prix) > 0));
+    if (manque) { setMessage(`Prix manquant pour « ${manque.nom} » : saisissez-le ou choisissez « Sans prix ».`); return; }
     const doc = new jsPDF({ unit: 'mm', format: page, orientation: sens });
     const cv = document.createElement('canvas');
     const complets = await Promise.all(liste.map(async (a) =>
@@ -308,7 +320,7 @@ export function Fleg() {
     const pxParMm = Math.min(11.8, 2480 / Math.max(largeur, hauteur));
     for (let i = 0; i < complets.length; i++) {
       if (i && i % parPage === 0) doc.addPage(page, sens);
-      await affiche(cv, complets[i]!, { l: largeur, h: hauteur, etirer }, pxParMm);
+      await affiche(cv, { ...complets[i]!, sansPrix }, { l: largeur, h: hauteur, etirer }, pxParMm);
       const n = i % parPage;
       const x = planche ? (n % feuille.col) * largeur : 0;
       const y = planche ? Math.floor(n / feuille.col) * hauteur : 0;
@@ -332,6 +344,12 @@ export function Fleg() {
               ))}
             </div>
             <small>{largeur} × {hauteur} mm</small>
+            {!paysage && (
+              <div className="fleg__formats fleg__prix" role="group" aria-label="Affichage du prix">
+                <button type="button" aria-pressed={!sansPrix} onClick={() => setSansPrix(false)}>Avec prix</button>
+                <button type="button" aria-pressed={sansPrix} onClick={() => setSansPrix(true)}>Sans prix</button>
+              </div>
+            )}
           {format === 'PERSO' && (
             <>
               <label>Largeur (mm, 30 à 600)<input inputMode="decimal" value={perso.l} onChange={(e) => setPerso({ ...perso, l: e.target.value })} /></label>
@@ -411,7 +429,7 @@ export function Fleg() {
               {a.photo ? <img src={a.photo} alt="" /> : <i />}
               <div>
                 <b>{a.nom}</b>
-                <small>{a.prix} dh{a.fil && <mark>Filière</mark>}</small>
+                <small>{a.prix ? `${a.prix} dh` : 'Sans prix'}{a.fil && <mark>Filière</mark>}</small>
               </div>
               <button type="button" onClick={() => { setArt(a); setIndex(i); }}>Modifier</button>
               <button type="button" className="danger" onClick={() => { if (a.id) supprimerElement(campagneId, a.id).then(recharger).catch(erreur); setIndex(null); setArt(VIDE); }}>Supprimer</button>

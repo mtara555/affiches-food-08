@@ -37,3 +37,4 @@ details.fleg__carte > :not(summary) { margin-top: var(--space-3); }
 .fleg mark { margin-left: 6px; padding: 1px 6px; border-radius: 99px; background: #e3f1dc; color: #2c5a15; }
 @media (max-width: 1200px) { .fleg { grid-template-columns: 320px minmax(0, 1fr); } .fleg__liste { grid-column: 1 / -1; max-height: none; } }
 @media (max-width: 800px) { .fleg { grid-template-columns: minmax(0, 1fr); } .fleg__scene { position: static; } }
+.fleg .fleg__prix { grid-template-columns: 1fr 1fr; }
