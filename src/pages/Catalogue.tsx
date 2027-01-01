@@ -22,7 +22,7 @@ import { tracer } from '../lib/journal';
 import { detecterAllergenes } from '../rendu/allergenes';
 import { traduireEnArabe } from '../lib/traduction';
 
-const ENTETE = ['Code', 'Designation FR', 'Designation AR', 'Ingredients FR', 'Ingredients AR', 'Origine', 'Col J', 'Gabarit A7'];
+const ENTETE = ['Code', 'Designation FR', 'Designation AR', 'Ingredients FR', 'Ingredients AR', 'Origine', 'Col J', 'Gabarit A7', 'Origine AR'];
 
 export function Catalogue() {
   const { utilisateur, estAdmin } = useAuth();
@@ -118,6 +118,7 @@ export function Catalogue() {
           ingredientsFr: r[3] ?? '',
           ingredientsAr: r[4] ?? '',
           origine: r[5] ?? '',
+          origineAr: (r[8] ?? '').trim() || undefined,
           colJ: r[6] ?? '',
           gabaritA7: r[7] ?? '',
         }));
@@ -210,7 +211,7 @@ export function Catalogue() {
       setProgression('Preparation du fichier…');
       const tous = await tousLesArticles();
       await ecrireClasseur(
-        [ENTETE, ...tous.map((a) => [a.code, a.designationFr, a.designationAr, a.ingredientsFr, a.ingredientsAr, a.origine, a.colJ, a.gabaritA7])],
+        [ENTETE, ...tous.map((a) => [a.code, a.designationFr, a.designationAr, a.ingredientsFr, a.ingredientsAr, a.origine, a.colJ, a.gabaritA7, a.origineAr ?? ''])],
         'Catalogue',
         `Catalogue_articles_${new Date().toISOString().slice(0, 10)}.xlsx`,
       );
@@ -394,6 +395,7 @@ export function Catalogue() {
               <ChampTexte id="f-ingfr" libelle="Ingredients FR" valeur={fiche.ingredientsFr} surChange={modifier('ingredientsFr')} multiligne aide="Les allergenes sont detectes automatiquement et imprimes en rouge gras." />
               <ChampTexte id="f-ingar" libelle="Ingredients AR" valeur={fiche.ingredientsAr} surChange={modifier('ingredientsAr')} multiligne arabe sourceTraduction={fiche.ingredientsFr} nature="ingredients" />
               <ChampTexte id="f-orig" libelle="Origine (pays, drapeau A7)" valeur={fiche.origine} surChange={modifier('origine')} placeholder="France, Maroc…" />
+              <ChampTexte id="f-orig-ar" libelle="Origine en arabe (affiches FLEG)" valeur={fiche.origineAr ?? ''} surChange={modifier('origineAr')} arabe />
               <ChampTexte id="f-colj" libelle="Information complementaire (col. J)" valeur={fiche.colJ} surChange={modifier('colJ')} />
             </div>
             <div className="actions-formulaire">

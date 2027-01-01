@@ -25,7 +25,7 @@ import { GABARITS_A7 } from '../config/constants';
 export const NB_LOTS = 64;
 
 /** [designationFr, designationAr, ingredientsFr, ingredientsAr, origine, colJ, gabaritA7, majLe(ms), majPar] */
-type Ligne = [string, string, string, string, string, string, string, number, string];
+type Ligne = [string, string, string, string, string, string, string, number, string, string?];
 type ContenuLot = Record<string, Ligne>;
 
 interface Meta {
@@ -51,7 +51,7 @@ export function lotDe(code: string): string {
   return `lot_${String(h % NB_LOTS).padStart(2, '0')}`;
 }
 
-function versLigne(a: ArticleSaisi, auteur: string): Ligne {
+function versLigne(a: ArticleSaisi, auteur: string, avant?: Ligne): Ligne {
   return [
     a.designationFr.trim(),
     a.designationAr.trim(),
@@ -62,6 +62,7 @@ function versLigne(a: ArticleSaisi, auteur: string): Ligne {
     a.gabaritA7.trim().toUpperCase(),
     Date.now(),
     auteur,
+    a.origineAr?.trim() ?? avant?.[9] ?? '',
   ];
 }
 
@@ -77,6 +78,7 @@ function versArticle(code: string, l: Partial<Ligne>): Article {
     gabaritA7: l[6] ?? '',
     majLe: l[7] ? new Date(l[7]) : null,
     majPar: l[8] ?? '',
+    origineAr: l[9] ?? '',
   };
 }
 
@@ -285,7 +287,7 @@ export async function enregistrerArticle(a: ArticleSaisi, auteur: string): Promi
   const code = normaliserCode(a.code);
   if (!code) throw new Error('Le code article est obligatoire.');
   await modifierLot(lotDe(code), (c) => {
-    c[code] = versLigne({ ...a, code }, auteur);
+    c[code] = versLigne({ ...a, code }, auteur, c[code]);
   });
 }
 
@@ -317,7 +319,7 @@ export async function importerArticles(
   let lots = 0;
   for (const [id, liste] of parLot) {
     await modifierLot(id, (c) => {
-      for (const a of liste) c[a.code] = versLigne(a, auteur);
+      for (const a of liste) c[a.code] = versLigne(a, auteur, c[a.code]);
     });
     fait += liste.length;
     lots++;
