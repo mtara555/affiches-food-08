@@ -313,18 +313,17 @@ export function Fleg() {
   if (!campagneId) return <Navigate to="/campagnes" replace />;
 
   return (
-    <AppShell titre={nomCampagne || 'Affiches fruits et légumes'} sousTitre="A4 et V5, filière et non filière" large>
+    <AppShell titre={nomCampagne || 'Affiches fruits et légumes'} sousTitre="Saisie et génération des affiches" large>
       <div className="fleg">
         <div className="fleg__saisie">
-          <label>Format
-            <select value={format} onChange={(e) => setFormat(e.target.value as Format)}>
-              <option value="A4">A4 (210 × 297 mm)</option>
-              <option value="V5">V5 (2 par page A4)</option>
-              <option value="A5">A5 (148 × 210 mm)</option>
-              <option value="A7">A7 (74 × 105 mm)</option>
-              <option value="PERSO">Personnalisé</option>
-            </select>
-          </label>
+          <section className="fleg__carte">
+            <h2><span>1</span> Format</h2>
+            <div className="fleg__formats" role="group" aria-label="Format">
+              {([['A4', 'A4'], ['V5', 'V5'], ['A5', 'A5'], ['A7', 'A7'], ['PERSO', 'Libre']] as const).map(([v, t]) => (
+                <button key={v} type="button" aria-pressed={format === v} onClick={() => setFormat(v)}>{t}</button>
+              ))}
+            </div>
+            <small>{largeur} × {hauteur} mm</small>
           {format === 'PERSO' && (
             <>
               <label>Largeur (mm, 30 à 600)<input inputMode="decimal" value={perso.l} onChange={(e) => setPerso({ ...perso, l: e.target.value })} /></label>
@@ -333,6 +332,9 @@ export function Fleg() {
             </>
           )}
           <label className="fleg__case"><input type="checkbox" checked={grouper} onChange={(e) => setGrouper(e.target.checked)} /> Plusieurs affiches par feuille A4</label>
+          </section>
+          <section className="fleg__carte">
+            <h2><span>2</span> Article</h2>
           <label>Code article
             <input
               value={art.code ?? ''}
@@ -358,6 +360,9 @@ export function Fleg() {
             <input type="checkbox" checked={art.fil} onChange={(e) => maj({ fil: e.target.checked })} /> Produit filière
           </label>
           {art.fil && <label>Gain carte (%)<input value={art.taux} onChange={(e) => maj({ taux: e.target.value })} /></label>}
+          </section>
+          <details className="fleg__carte">
+            <summary>Photos et ajustement</summary>
           <label>Photo du produit<input type="file" accept="image/*" onChange={(e) => { void photo(e.target.files?.[0]); e.target.value = ''; }} /></label>
           <label>Envoyer des photos en lot (nom du fichier = code article)
             <input type="file" accept="image/*" multiple onChange={(e) => { void envoyerPhotos([...(e.target.files ?? [])]); e.target.value = ''; }} />
@@ -374,22 +379,32 @@ export function Fleg() {
             ))}
             <button type="button" onClick={() => regler(NEUTRE)}>Réinitialiser cette image</button>
           </fieldset>
-          <button type="button" onClick={() => void enregistrer()}>{index === null ? 'Ajouter à la liste' : 'Enregistrer'}</button>
+          </details>
+          <button type="button" className="fleg__principal" onClick={() => void enregistrer()}>{index === null ? 'Ajouter à la liste' : 'Enregistrer'}</button>
+          <p role="status" className="fleg__message">{message}</p>
+          <details className="fleg__carte">
+            <summary>Import Excel</summary>
           <label>Importer un fichier Excel
             <input type="file" accept=".xlsx,.xls,.csv" onChange={(e) => { void importer(e.target.files?.[0]); e.target.value = ''; }} />
           </label>
           <button type="button" onClick={modele}>Télécharger le modèle Excel</button>
-          <p role="status">{message}</p>
+          </details>
         </div>
-        <canvas ref={apercu} className="fleg__apercu" />
-        <div className="fleg__liste">
-          <button type="button" disabled={!liste.length} onClick={() => void pdf()}>Générer le PDF ({liste.length})</button>
+        <div className="fleg__scene"><canvas ref={apercu} className="fleg__apercu" aria-label="Aperçu de l’affiche" /></div>
+        <div className="fleg__carte fleg__liste">
+          <h2>Campagne <em>{liste.length}</em></h2>
+          <button type="button" className="fleg__principal" disabled={!liste.length} onClick={() => void pdf()}>Générer le PDF</button>
+          {!liste.length && <small>Aucun article. Saisissez-en un ou importez un fichier Excel.</small>}
           {liste.map((a, i) => (
-            <div key={i}>
-              <span>{a.nom} : {a.prix} dh{a.fil ? ' (filière)' : ''}</span>
+            <article key={a.id ?? i} className={index === i ? 'actif' : undefined}>
+              {a.photo ? <img src={a.photo} alt="" /> : <i />}
+              <div>
+                <b>{a.nom}</b>
+                <small>{a.prix} dh{a.fil && <mark>Filière</mark>}</small>
+              </div>
               <button type="button" onClick={() => { setArt(a); setIndex(i); }}>Modifier</button>
-              <button type="button" onClick={() => { if (a.id) supprimerElement(campagneId, a.id).then(recharger).catch(erreur); setIndex(null); setArt(VIDE); }}>Supprimer</button>
-            </div>
+              <button type="button" className="danger" onClick={() => { if (a.id) supprimerElement(campagneId, a.id).then(recharger).catch(erreur); setIndex(null); setArt(VIDE); }}>Supprimer</button>
+            </article>
           ))}
         </div>
       </div>
