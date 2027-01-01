@@ -14,10 +14,19 @@ import './Fleg.css';
 
 interface Art {
   code?: string;
+  ajust?: Record<string, Ajust>;
   nom: string; nomAr: string; origine: string; origineAr: string;
   prix: string; unite: string; fil: boolean; taux: string; photo: string;
 }
-type Format = 'A4' | 'V5';
+type Format = 'A4' | 'V5' | 'A5' | 'A7' | 'PERSO';
+type Element = 'photo' | 'filiere' | 'vergers' | 'carte';
+interface Ajust { t: number; x: number; y: number }
+interface Taille { l: number; h: number; etirer: boolean }
+const DIMENSIONS = { A4: [210, 297], V5: [210, 148.5], A5: [148, 210], A7: [74, 105] } as const;
+const ELEMENTS: Record<Element, string> = { photo: 'Photo du produit', filiere: 'Logo Filière', vergers: 'Logo Les Vergers', carte: 'Carte fidélité' };
+const NEUTRE: Ajust = { t: 100, x: 0, y: 0 };
+/** Réglages distincts pour la mise en page portrait (A4, A5, A7) et paysage (V5). */
+const cleAjust = (paysage: boolean, e: Element) => `${paysage ? 'paysage' : 'portrait'}:${e}`;
 const VIDE: Art = { nom: '', nomAr: '', origine: '', origineAr: '', prix: '', unite: 'Au kg', fil: false, taux: '10', photo: '' };
 const CHAMPS = [
   ['nom', 'Désignation'], ['nomAr', 'Désignation arabe'], ['origine', 'Origine'],
@@ -43,10 +52,10 @@ function montant(c: Ctx, v: number, x: number, y: number, grand: number, max: nu
   c.font = `900 ${grand}px ${POLICE}`; c.fillText(gros, -(a + b) / 2, 0);
   c.restore();
 }
-function image(c: Ctx, img: HTMLImageElement | null, x: number, y: number, l: number, h: number) {
+function image(c: Ctx, img: HTMLImageElement | null, x: number, y: number, l: number, h: number, r: Ajust = NEUTRE) {
   if (!img) return;
-  const k = Math.min(l / img.width, h / img.height);
-  c.drawImage(img, x + (l - img.width * k) / 2, y + (h - img.height * k) / 2, img.width * k, img.height * k);
+  const k = Math.min(l / img.width, h / img.height) * (r.t / 100);
+  c.drawImage(img, x + r.x + (l - img.width * k) / 2, y + r.y + (h - img.height * k) / 2, img.width * k, img.height * k);
 }
 function bloc(c: Ctx, x: number, y: number, l: number, h: number, couleur: string) {
   c.fillStyle = couleur; c.fillRect(x, y, l, h);
@@ -59,7 +68,7 @@ function origine(c: Ctx, a: Art, x: number, y: number) {
   texte(c, a.origine, x + 195, y + 60, 22, BLEU, 160);
 }
 /** Bloc prix + gain carte (filière). Occupe la largeur [x, x+l]. */
-function prix(c: Ctx, a: Art, img: HTMLImageElement | null, x: number, y: number, l: number, h: number) {
+function prix(c: Ctx, a: Art, img: HTMLImageElement | null, x: number, y: number, l: number, h: number, r: Ajust = NEUTRE) {
   const p = versNombre(a.prix) || 0;
   const lp = a.fil ? l * 0.62 : l;
   bloc(c, x, y, lp, h, BLEU);
@@ -70,42 +79,54 @@ function prix(c: Ctx, a: Art, img: HTMLImageElement | null, x: number, y: number
   if (!a.fil) return;
   const xr = x + lp, lr = l - lp;
   bloc(c, xr, y, lr, h, ROSE);
-  image(c, img, xr + lr / 2 - 60, y - 45, 120, 75);
+  image(c, img, xr + lr / 2 - 60, y - 45, 120, 75, r);
   texte(c, 'رْبح', xr + lr / 2, y + 68, 38, '#ffe600', lr - 10);
   montant(c, p * (versNombre(a.taux) || 0) / 100, xr + lr / 2, y + h - 65, h * 0.33, lr - 16, '+');
   texte(c, 'على بطاقتكم', xr + lr / 2, y + h - 18, 30, '#ffe600', lr - 10);
 }
 
-async function dessiner(cv: HTMLCanvasElement, lot: Art[], format: Format, k: number) {
+/** Dessine un article sur le modèle portrait (794×1123) ou paysage (794×561). */
+async function dessiner(cv: HTMLCanvasElement, a: Art, paysage: boolean, k: number) {
   await chargerPolices();
   const [v, f, cf] = await Promise.all([vergers, filiere, carte].map(chargerImage));
-  const photos = await Promise.all(lot.map((a) => chargerImage(a.photo)));
-  cv.width = 794 * k; cv.height = 1123 * k;
+  const ph = (await chargerImage(a.photo)) ?? null;
+  const hauteur = paysage ? 561 : 1123;
+  cv.width = Math.round(794 * k); cv.height = Math.round(hauteur * k);
   const c = cv.getContext('2d')!;
-  c.scale(k, k); bloc(c, 0, 0, 794, 1123, '#fff');
-  lot.forEach((a, i) => {
-    const ph = photos[i] ?? null;
-    if (format === 'A4') {
-      c.strokeStyle = a.fil ? VERT : '#ecd5a8'; c.lineWidth = 26; c.strokeRect(13, 13, 768, 1097);
-      image(c, ph, 40, 40, 714, 340);
-      if (a.fil) image(c, f ?? null, 297, 60, 200, 200);
-      texte(c, a.nom.toUpperCase(), 397, 450, 72, '#6cab2f', 700);
-      texte(c, a.nomAr, 397, 520, 54, VERT, 700);
-      origine(c, a, 257, 555);
-      prix(c, a, cf ?? null, 50, 720, 690, 300);
-    } else {
-      c.save(); c.translate(0, i * 561);
-      c.strokeStyle = '#5b7f3a'; c.lineWidth = 16; c.strokeRect(18, 18, 758, 525);
-      image(c, v ?? null, 40, 40, 170, 100);
-      if (a.fil) image(c, f ?? null, 225, 40, 100, 100);
-      texte(c, a.nom, 570, 85, 34, VERT, 360);
-      texte(c, a.nomAr, 570, 140, 34, VERT, 360);
-      image(c, ph, 40, 150, 320, 220);
-      if (a.fil) { origine(c, a, 440, 160); prix(c, a, cf ?? null, 120, 290, 620, 225); }
-      else { origine(c, a, 45, 420); prix(c, a, null, 370, 270, 380, 245); }
-      c.restore();
-    }
-  });
+  c.scale(k, k); bloc(c, 0, 0, 794, hauteur, '#fff');
+  const r = (e: Element) => a.ajust?.[cleAjust(paysage, e)] ?? NEUTRE;
+  if (!paysage) {
+    c.strokeStyle = a.fil ? VERT : '#ecd5a8'; c.lineWidth = 26; c.strokeRect(13, 13, 768, 1097);
+    image(c, ph, 40, 40, 714, 340, r('photo'));
+    if (a.fil) image(c, f ?? null, 297, 60, 200, 200, r('filiere'));
+    texte(c, a.nom.toUpperCase(), 397, 450, 72, '#6cab2f', 700);
+    texte(c, a.nomAr, 397, 520, 54, VERT, 700);
+    origine(c, a, 257, 555);
+    prix(c, a, cf ?? null, 50, 720, 690, 300, r('carte'));
+  } else {
+    c.strokeStyle = '#5b7f3a'; c.lineWidth = 16; c.strokeRect(18, 18, 758, 525);
+    image(c, v ?? null, 40, 40, 170, 100, r('vergers'));
+    if (a.fil) image(c, f ?? null, 225, 40, 100, 100, r('filiere'));
+    texte(c, a.nom, 570, 85, 34, VERT, 360);
+    texte(c, a.nomAr, 570, 140, 34, VERT, 360);
+    image(c, ph, 40, 150, 320, 220, r('photo'));
+    if (a.fil) { origine(c, a, 440, 160); prix(c, a, cf ?? null, 120, 290, 620, 225, r('carte')); }
+    else { origine(c, a, 45, 420); prix(c, a, null, 370, 270, 380, 245); }
+  }
+}
+
+/** Affiche aux dimensions demandées (mm), ajustée sans déformation ou étirée. */
+async function affiche(cv: HTMLCanvasElement, a: Art, t: Taille, pxParMm: number) {
+  const W = Math.round(t.l * pxParMm), H = Math.round(t.h * pxParMm);
+  const paysage = t.l > t.h, mh = paysage ? 561 : 1123;
+  const modele = document.createElement('canvas');
+  await dessiner(modele, a, paysage, Math.max(W / 794, H / mh));
+  const k = Math.min(W / modele.width, H / modele.height);
+  const l = t.etirer ? W : modele.width * k, h = t.etirer ? H : modele.height * k;
+  cv.width = W; cv.height = H;
+  const c = cv.getContext('2d')!;
+  bloc(c, 0, 0, W, H, '#fff');
+  c.drawImage(modele, (W - l) / 2, (H - h) / 2, l, h);
 }
 
 function lireStock(): Art[] {
@@ -117,6 +138,15 @@ export function Fleg() {
   const [art, setArt] = useState<Art>(VIDE);
   const [index, setIndex] = useState<number | null>(null);
   const [format, setFormat] = useState<Format>('A4');
+  const [perso, setPerso] = useState({ l: '100', h: '150' });
+  const [etirer, setEtirer] = useState(false);
+  const [grouper, setGrouper] = useState(true);
+  const [element, setElement] = useState<Element>('photo');
+  const borne = (v: string) => Math.min(600, Math.max(30, versNombre(v) || 100));
+  const [largeur, hauteur] = format === 'PERSO' ? [borne(perso.l), borne(perso.h)] : DIMENSIONS[format];
+  const paysage = largeur > hauteur;
+  const reglage = art.ajust?.[cleAjust(paysage, element)] ?? NEUTRE;
+  const regler = (r: Ajust) => setArt((a) => ({ ...a, ajust: { ...a.ajust, [cleAjust(paysage, element)]: r } }));
   const [message, setMessage] = useState('');
   const apercu = useRef<HTMLCanvasElement>(null);
   const [recherche, setRecherche] = useState('');
@@ -171,14 +201,14 @@ export function Fleg() {
     // Dessin hors écran puis copie : évite qu'un ancien rendu écrase le plus récent.
     let actif = true;
     const tampon = document.createElement('canvas');
-    void dessiner(tampon, [art], format, 1).then(() => {
+    void affiche(tampon, art, { l: largeur, h: hauteur, etirer }, 1123 / Math.max(largeur, hauteur)).then(() => {
       const cv = apercu.current;
       if (!actif || !cv) return;
       cv.width = tampon.width; cv.height = tampon.height;
       cv.getContext('2d')!.drawImage(tampon, 0, 0);
     });
     return () => { actif = false; };
-  }, [art, format]);
+  }, [art, largeur, hauteur, etirer]);
 
   const maj = (p: Partial<Art>) => setArt((a) => ({ ...a, ...p }));
   const enregistrer = () => {
@@ -236,15 +266,25 @@ export function Fleg() {
     setMessage(`${nouveaux.length} article(s) importé(s) sur ${lignes.length} ligne(s).`);
   };
   const pdf = async () => {
-    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-    const pas = format === 'A4' ? 1 : 2;
+    // Nombre d'affiches qui tiennent sur une feuille A4, dans le meilleur sens.
+    const essais = [[210, 297], [297, 210]].map(([L, H]) => ({ L: L!, H: H!, col: Math.floor(L! / largeur), lig: Math.floor(H! / hauteur) }));
+    const feuille = essais.sort((a, b) => b.col * b.lig - a.col * a.lig)[0]!;
+    const planche = grouper && feuille.col * feuille.lig > 1;
+    const page: [number, number] = planche ? [feuille.L, feuille.H] : [largeur, hauteur];
+    const sens = page[0] > page[1] ? 'l' : 'p';
+    const parPage = planche ? feuille.col * feuille.lig : 1;
+    const doc = new jsPDF({ unit: 'mm', format: page, orientation: sens });
     const cv = document.createElement('canvas');
     const complets = await Promise.all(liste.map(async (a) =>
       a.photo || !a.code ? a : { ...a, photo: await chargerPhoto(a.code).catch(() => '') }));
-    for (let i = 0; i < complets.length; i += pas) {
-      await dessiner(cv, complets.slice(i, i + pas), format, 3);
-      if (i) doc.addPage();
-      doc.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
+    const pxParMm = Math.min(11.8, 2480 / Math.max(largeur, hauteur));
+    for (let i = 0; i < complets.length; i++) {
+      if (i && i % parPage === 0) doc.addPage(page, sens);
+      await affiche(cv, complets[i]!, { l: largeur, h: hauteur, etirer }, pxParMm);
+      const n = i % parPage;
+      const x = planche ? (n % feuille.col) * largeur : 0;
+      const y = planche ? Math.floor(n / feuille.col) * hauteur : 0;
+      doc.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', x, y, largeur, hauteur);
     }
     doc.save(`affiches_fleg_${format}.pdf`);
   };
@@ -255,10 +295,21 @@ export function Fleg() {
         <div className="fleg__saisie">
           <label>Format
             <select value={format} onChange={(e) => setFormat(e.target.value as Format)}>
-              <option value="A4">A4 (1 par page)</option>
-              <option value="V5">V5 (2 par page)</option>
+              <option value="A4">A4 (210 × 297 mm)</option>
+              <option value="V5">V5 (2 par page A4)</option>
+              <option value="A5">A5 (148 × 210 mm)</option>
+              <option value="A7">A7 (74 × 105 mm)</option>
+              <option value="PERSO">Personnalisé</option>
             </select>
           </label>
+          {format === 'PERSO' && (
+            <>
+              <label>Largeur (mm, 30 à 600)<input inputMode="decimal" value={perso.l} onChange={(e) => setPerso({ ...perso, l: e.target.value })} /></label>
+              <label>Hauteur (mm, 30 à 600)<input inputMode="decimal" value={perso.h} onChange={(e) => setPerso({ ...perso, h: e.target.value })} /></label>
+              <label className="fleg__case"><input type="checkbox" checked={etirer} onChange={(e) => setEtirer(e.target.checked)} /> Étirer pour remplir (peut déformer)</label>
+            </>
+          )}
+          <label className="fleg__case"><input type="checkbox" checked={grouper} onChange={(e) => setGrouper(e.target.checked)} /> Plusieurs affiches par feuille A4</label>
           <label>Code article
             <input
               value={art.code ?? ''}
@@ -288,6 +339,18 @@ export function Fleg() {
           <label>Envoyer des photos en lot (nom du fichier = code article)
             <input type="file" accept="image/*" multiple onChange={(e) => { void envoyerPhotos([...(e.target.files ?? [])]); e.target.value = ''; }} />
           </label>
+          <fieldset className="fleg__reglages">
+            <legend>Ajuster les images</legend>
+            <select aria-label="Image à ajuster" value={element} onChange={(e) => setElement(e.target.value as Element)}>
+              {Object.entries(ELEMENTS).map(([cle, titre]) => <option key={cle} value={cle}>{titre}</option>)}
+            </select>
+            {([['t', 'Taille (%)', 30, 250], ['x', 'Gauche / droite', -500, 500], ['y', 'Haut / bas', -800, 800]] as const).map(([cle, titre, min, max]) => (
+              <label key={cle}>{titre} : {reglage[cle]}
+                <input type="range" min={min} max={max} value={reglage[cle]} onChange={(e) => regler({ ...reglage, [cle]: Number(e.target.value) })} />
+              </label>
+            ))}
+            <button type="button" onClick={() => regler(NEUTRE)}>Réinitialiser cette image</button>
+          </fieldset>
           <button type="button" onClick={enregistrer}>{index === null ? 'Ajouter à la liste' : 'Enregistrer'}</button>
           <label>Importer un fichier Excel
             <input type="file" accept=".xlsx,.xls,.csv" onChange={(e) => { void importer(e.target.files?.[0]); e.target.value = ''; }} />
