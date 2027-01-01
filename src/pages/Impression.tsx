@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, Navigate } from 'react-router-dom';
 import { AppShell } from '../components/AppShell';
 import { Apercu } from '../components/Apercu';
 import { ReglagesVrac } from '../components/saisie/ReglagesVrac';
@@ -14,7 +14,7 @@ import { dessinerElement, facteurImpression } from '../rendu';
 import { disposerVrac, ouvrir, partager, pdfAffiches, pdfBalisage, pdfEtiquettesA7, pdfVrac, telecharger, type ResultatPdf } from '../rendu/pdf';
 import './Impression.css';
 
-const LARGEUR_VIGNETTE = { A7: 150, AFFICHE: 170, BALISAGE: 330, VRAC: 170 } as const;
+const LARGEUR_VIGNETTE = { A7: 150, FLEG: 150, AFFICHE: 170, BALISAGE: 330, VRAC: 170 } as const;
 
 export function Impression() {
   const { campagneId = '' } = useParams<{ campagneId: string }>();
@@ -142,6 +142,8 @@ export function Impression() {
   const largeurVignette =
     type === 'VRAC' && vrac ? Math.round(Math.max(120, Math.min(260, (230 * vrac.largeurMm) / vrac.hauteurMm))) : LARGEUR_VIGNETTE[type];
   const pages = Math.ceil(selection.length / parPage);
+
+  if (campagne?.type === 'FLEG') return <Navigate to={`/fleg/${campagne.id}`} replace />;
 
   return (
     <AppShell

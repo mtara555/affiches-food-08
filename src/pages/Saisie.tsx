@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, Navigate } from 'react-router-dom';
 import { AppShell } from '../components/AppShell';
 import { useAuth } from '../context/AuthContext';
 import { FormulaireA7 } from '../components/saisie/FormulaireA7';
@@ -138,6 +138,8 @@ export function Saisie() {
     : '';
 
   const annuler = () => setEnEdition(null);
+
+  if (campagne?.type === 'FLEG') return <Navigate to={`/fleg/${campagne.id}`} replace />;
 
   return (
     <AppShell

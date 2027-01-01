@@ -35,6 +35,7 @@ const COLONNES: Readonly<Record<TypeCampagne, string[]>> = {
   VRAC: COLONNES_A7,
   AFFICHE: ['Code', 'Prix barre', 'Prix promo', 'Fidelite %', 'Picto (nom)', 'Gabarit (nom)', 'Secteur (FOOD / NONFOOD)'],
   BALISAGE: ['Code', 'Gabarit (BOUL / PAT)', 'Designation FR', 'Designation AR', 'Ingredients FR', 'Ingredients AR'],
+  FLEG: [],
 };
 
 const EXEMPLES: Readonly<Record<TypeCampagne, (string | number)[]>> = {
@@ -42,6 +43,7 @@ const EXEMPLES: Readonly<Record<TypeCampagne, (string | number)[]>> = {
   VRAC: ['2690012000000', '12,50', 'kg', '', '', ''],
   AFFICHE: ['6111234567890', '29,90', '19,90', '10', '', 'PROMO ROUGE', 'FOOD'],
   BALISAGE: ['2690012000000', 'BOUL', '', '', '', ''],
+  FLEG: [],
 };
 
 export function ImportSaisie({ type, surAjouter }: Props) {

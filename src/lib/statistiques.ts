@@ -12,7 +12,7 @@ import type { Campagne } from './types';
 
 export type Comptes = Record<TypeCampagne, number>;
 
-export const comptesVides = (): Comptes => ({ A7: 0, VRAC: 0, AFFICHE: 0, BALISAGE: 0 });
+export const comptesVides = (): Comptes => ({ A7: 0, VRAC: 0, AFFICHE: 0, BALISAGE: 0, FLEG: 0 });
 export const totalComptes = (c: Comptes): number => TYPES_ORDONNES.reduce((s, t) => s + c[t], 0);
 
 /** Date de rattachement d'une campagne aux statistiques. */
