@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx';
 import { Navigate, useParams } from 'react-router-dom';
 import { ajouterElements, listerElements, modifierCampagne, modifierElement, obtenirCampagne, supprimerElement } from '../lib/campagnes';
 import type { Element as ElementCampagne, SaisieElement } from '../lib/types';
+import { sourcePicto } from '../rendu/detourage';
 import { AppShell } from '../components/AppShell';
 import { POLICE, chargerImage, chargerPolices, decouperMontant, versNombre } from '../rendu/commun';
 import vergers from '../assets/img/fleg-vergers.jpg';
@@ -25,7 +26,7 @@ interface Art {
 }
 type Format = 'A4' | 'V5' | 'A5' | 'A7' | 'PERSO';
 type Element = 'photo' | 'filiere' | 'vergers' | 'carte';
-interface Ajust { t: number; x: number; y: number }
+interface Ajust { t: number; x: number; y: number; sansFond?: boolean }
 interface Taille { l: number; h: number; etirer: boolean }
 const DIMENSIONS = { A4: [210, 297], V5: [210, 148.5], A5: [148, 210], A7: [74, 105] } as const;
 const ELEMENTS: Record<Element, string> = { photo: 'Photo du produit', filiere: 'Logo Filière', vergers: 'Logo Les Vergers', carte: 'Carte fidélité' };
@@ -56,7 +57,7 @@ function montant(c: Ctx, v: number, x: number, y: number, grand: number, max: nu
   c.font = `900 ${grand}px ${POLICE}`; c.fillText(gros, -(a + b) / 2, 0);
   c.restore();
 }
-function image(c: Ctx, img: HTMLImageElement | null, x: number, y: number, l: number, h: number, r: Ajust = NEUTRE) {
+function image(c: Ctx, img: HTMLImageElement | HTMLCanvasElement | null, x: number, y: number, l: number, h: number, r: Ajust = NEUTRE) {
   if (!img) return;
   const k = Math.min(l / img.width, h / img.height) * (r.t / 100);
   c.drawImage(img, x + r.x + (l - img.width * k) / 2, y + r.y + (h - img.height * k) / 2, img.width * k, img.height * k);
@@ -72,7 +73,7 @@ function origine(c: Ctx, a: Art, x: number, y: number) {
   texte(c, a.origine, x + 195, y + 60, 22, BLEU, 160);
 }
 /** Bloc prix + gain carte (filière). Occupe la largeur [x, x+l]. */
-function prix(c: Ctx, a: Art, img: HTMLImageElement | null, x: number, y: number, l: number, h: number, r: Ajust = NEUTRE) {
+function prix(c: Ctx, a: Art, img: HTMLImageElement | HTMLCanvasElement | null, x: number, y: number, l: number, h: number, r: Ajust = NEUTRE) {
   const p = versNombre(a.prix) || 0;
   const lp = a.fil ? l * 0.62 : l;
   bloc(c, x, y, lp, h, BLEU);
@@ -92,13 +93,20 @@ function prix(c: Ctx, a: Art, img: HTMLImageElement | null, x: number, y: number
 /** Dessine un article sur le modèle portrait (794×1123) ou paysage (794×561). */
 async function dessiner(cv: HTMLCanvasElement, a: Art, paysage: boolean, k: number) {
   await chargerPolices();
-  const [v, f, cf] = await Promise.all([vergers, filiere, carte].map(chargerImage));
-  const ph = (await chargerImage(a.photo)) ?? null;
+  const r = (e: Element) => a.ajust?.[cleAjust(paysage, e)] ?? NEUTRE;
+  // Détourage appliqué à l'affichage seulement : l'image enregistrée reste intacte.
+  const source = async (src: string, e: Element) => {
+    if (!r(e).sansFond) return (await chargerImage(src)) ?? null;
+    const p = { image: src, sansFond: true } as Parameters<typeof sourcePicto>[0];
+    return (await sourcePicto(p)) as HTMLImageElement | HTMLCanvasElement | null;
+  };
+  const [v, f, cf, ph] = await Promise.all([
+    source(vergers, 'vergers'), source(filiere, 'filiere'), source(carte, 'carte'), source(a.photo, 'photo'),
+  ]);
   const hauteur = paysage ? 561 : 1123;
   cv.width = Math.round(794 * k); cv.height = Math.round(hauteur * k);
   const c = cv.getContext('2d')!;
   c.scale(k, k); bloc(c, 0, 0, 794, hauteur, '#fff');
-  const r = (e: Element) => a.ajust?.[cleAjust(paysage, e)] ?? NEUTRE;
   if (!paysage) {
     c.strokeStyle = a.fil ? VERT : '#ecd5a8'; c.lineWidth = 26; c.strokeRect(13, 13, 768, 1097);
     image(c, ph, 40, 40, 714, 340, r('photo'));
@@ -377,6 +385,9 @@ export function Fleg() {
                 <input type="range" min={min} max={max} value={reglage[cle]} onChange={(e) => regler({ ...reglage, [cle]: Number(e.target.value) })} />
               </label>
             ))}
+            <label className="fleg__case">
+              <input type="checkbox" checked={!!reglage.sansFond} onChange={(e) => regler({ ...reglage, sansFond: e.target.checked })} /> Retirer le fond blanc (transparence réelle)
+            </label>
             <button type="button" onClick={() => regler(NEUTRE)}>Réinitialiser cette image</button>
           </fieldset>
           </details>
