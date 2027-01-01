@@ -111,15 +111,19 @@ async function dessiner(cv: HTMLCanvasElement, a: Art, paysage: boolean, k: numb
   c.scale(k, k); bloc(c, 0, 0, 794, hauteur, '#fff');
   if (!paysage) {
     c.strokeStyle = a.fil ? VERT : '#ecd5a8'; c.lineWidth = 26; c.strokeRect(13, 13, 768, 1097);
-    image(c, ph, 40, 40, 714, 340, r('photo'));
-    if (a.fil) image(c, f ?? null, 297, 60, 200, 200, r('filiere'));
-    texte(c, a.nom.toUpperCase(), 397, 450, 72, '#6cab2f', 700);
-    texte(c, a.nomAr, 397, 520, 54, VERT, 700);
     if (a.sansPrix) {
-      // 34 pt sur une page A4 (modèle à 96 points par pouce) = 45 px.
-      texte(c, a.unite, 397, 590, 45, BLEU, 690);
-      origine(c, a, 257, 615);
+      // Sans prix : les éléments se répartissent sur toute la hauteur de la feuille.
+      image(c, ph, 40, 45, 714, 540, r('photo'));
+      if (a.fil) image(c, f ?? null, 277, 60, 240, 240, r('filiere'));
+      texte(c, a.nom.toUpperCase(), 397, 690, 110, '#6cab2f', 710);
+      texte(c, a.nomAr, 397, 785, 84, VERT, 710);
+      texte(c, a.unite, 397, 855, 45, BLEU, 690); // 34 pt
+      c.save(); c.translate(89, 895); c.scale(2.2, 2.2); origine(c, a, 0, 0); c.restore();
     } else {
+      image(c, ph, 40, 40, 714, 340, r('photo'));
+      if (a.fil) image(c, f ?? null, 297, 60, 200, 200, r('filiere'));
+      texte(c, a.nom.toUpperCase(), 397, 450, 72, '#6cab2f', 700);
+      texte(c, a.nomAr, 397, 520, 54, VERT, 700);
       origine(c, a, 257, 555);
       prix(c, a, cf ?? null, 50, 720, 690, 300, r('carte'));
     }
